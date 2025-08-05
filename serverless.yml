@@ -1,0 +1,124 @@
+service: google-oauth-service
+frameworkVersion: "4"
+
+provider:
+  name: aws
+  runtime: nodejs22.x
+  region: us-east-2
+  environment:
+    AWS_ROLE: ${env.AWS_ROLE}
+    LOG_LEVEL: ${env.LOG_LEVEL, 'info'}
+  iam:
+    role:
+      statements:
+        - Effect: Allow
+          Action:
+            - dynamodb:Query
+            - dynamodb:Scan
+            - dynamodb:GetItem
+            - dynamodb:PutItem
+            - dynamodb:UpdateItem
+            - dynamodb:DeleteItem
+          Resource: 
+            - !GetAtt OAuthTokensTable.Arn
+            - !GetAtt UserSessionsTable.Arn
+            - !GetAtt ApiCredentialsTable.Arn
+
+functions:
+  initiateAuth:
+    handler: src/handlers/auth-handler.initiateAuth
+    events:
+      - http:
+          path: /auth/initiate
+          method: get
+          cors: true
+          
+  handleCallback:
+    handler: src/handlers/auth-handler.handleCallback
+    events:
+      - http:
+          path: /auth/callback
+          method: get
+          cors: true
+          
+  testConnection:
+    handler: src/handlers/auth-handler.testConnection
+    events:
+      - http:
+          path: /auth/test
+          method: get
+          cors: true
+          
+  getSites:
+    handler: src/handlers/auth-handler.getSites
+    events:
+      - http:
+          path: /auth/sites
+          method: get
+          cors: true
+          
+  getToken:
+    handler: src/handlers/auth-handler.getTokenEndpoint
+    events:
+      - http:
+          path: /auth/token
+          method: get
+          cors: true
+          
+  refreshToken:
+    handler: src/handlers/auth-handler.refreshToken
+    events:
+      - schedule:
+          rate: rate(45 minutes)
+          enabled: true
+
+plugins:
+  - serverless-offline
+
+resources:
+  Resources:
+    OAuthTokensTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-oauth-tokens-${sls:stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: userId
+            AttributeType: S
+          - AttributeName: provider
+            AttributeType: S
+        KeySchema:
+          - AttributeName: userId
+            KeyType: HASH
+          - AttributeName: provider
+            KeyType: RANGE
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+
+    UserSessionsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-user-sessions-${sls:stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: sessionId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: sessionId
+            KeyType: HASH
+        TimeToLiveSpecification:
+          AttributeName: ttl
+          Enabled: true
+
+    ApiCredentialsTable:
+      Type: AWS::DynamoDB::Table
+      Properties:
+        TableName: ${self:service}-api-credentials-${sls:stage}
+        BillingMode: PAY_PER_REQUEST
+        AttributeDefinitions:
+          - AttributeName: credentialId
+            AttributeType: S
+        KeySchema:
+          - AttributeName: credentialId
+            KeyType: HASH
