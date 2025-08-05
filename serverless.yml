@@ -1,13 +1,18 @@
 service: google-oauth-service
 frameworkVersion: "4"
 
+
+
 provider:
   name: aws
   runtime: nodejs22.x
   region: us-east-2
   environment:
-    AWS_ROLE: ${env.AWS_ROLE}
-    LOG_LEVEL: ${env.LOG_LEVEL, 'info'}
+    AWS_ROLE: ${env:AWS_ROLE}
+    LOG_LEVEL: ${env:LOG_LEVEL, 'info'}
+    GOOGLE_CLIENT_ID: ${env:GOOGLE_CLIENT_ID}
+    GOOGLE_CLIENT_SECRET: ${env:GOOGLE_CLIENT_SECRET}
+    GOOGLE_REDIRECT_URL: ${env:GOOGLE_REDIRECT_URL}
   iam:
     role:
       statements:
