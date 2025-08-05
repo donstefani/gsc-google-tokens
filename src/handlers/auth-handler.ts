@@ -1,30 +1,12 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { google } from 'googleapis';
-import fs from 'fs';
-import path from 'path';
 import { saveToken, getToken as getTokenFromDynamoDB, hasToken } from '../utils/dynamodb';
+import { getGoogleOAuthConfig, GOOGLE_SCOPES, AUTH_CONFIG } from '../utils/config';
 import { TokenResponse } from '../types';
-
-// Simple configuration - like your working script
-const CREDENTIALS_PATH = path.join(__dirname, '../../../config/credentials.json');
-const TOKEN_PATH = path.join(__dirname, '../../../config/token.json');
-const SCOPES = ['https://www.googleapis.com/auth/webmasters.readonly'];
 
 // MVP: Single user configuration
 const DEFAULT_USER_ID = 'default-user';
 const DEFAULT_PROVIDER = 'google';
-
-// Load credentials from file
-function loadCredentials() {
-  if (!fs.existsSync(CREDENTIALS_PATH)) {
-    throw new Error(`Credentials file not found at ${CREDENTIALS_PATH}`);
-  }
-  
-  const credentials = JSON.parse(fs.readFileSync(CREDENTIALS_PATH, 'utf8'));
-  const { client_secret, client_id, redirect_uris } = credentials.installed;
-  
-  return { clientId: client_id, clientSecret: client_secret, redirectUri: redirect_uris[0] };
-}
 
 // Check for existing token in DynamoDB
 async function hasStoredToken(): Promise<boolean> {
@@ -59,8 +41,8 @@ async function saveTokenToDynamoDB(token: any): Promise<void> {
 
 // Get OAuth2 client
 function getOAuth2Client() {
-  const { clientId, clientSecret, redirectUri } = loadCredentials();
-  return new google.auth.OAuth2(clientId, clientSecret, redirectUri);
+  const { clientId, clientSecret, redirectUrl } = getGoogleOAuthConfig();
+  return new google.auth.OAuth2(clientId, clientSecret, redirectUrl);
 }
 
 // Test connection
@@ -80,7 +62,7 @@ async function testGoogleConnection(): Promise<string[]> {
   const allSites = res.data.siteEntry?.map(site => site.siteUrl).filter(Boolean) as string[] || [];
   
   // Filter sites - you can customize this logic
-  const allowedDomains = ['evelotech.com']; // Add domains you want to include
+  const allowedDomains = ['evelotech.com', 'don-stefani.myshopify.com']; // Add domains you want to include
   const filteredSites = allSites.filter(site => {
     return allowedDomains.some(domain => site.includes(domain));
   });
@@ -108,7 +90,7 @@ export const initiateAuth = async (
     const oauth2Client = getOAuth2Client();
     const authUrl = oauth2Client.generateAuthUrl({
       access_type: 'offline',
-      scope: SCOPES,
+      scope: GOOGLE_SCOPES,
     });
 
     return {
